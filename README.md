@@ -16,6 +16,12 @@
 
 [**Explore Live Demo**](https://omniconvert-jzx7.onrender.com/) • [**Report Bug**](https://github.com/Akitha-Chanupama/OmniConvert/issues) • [**Request Feature**](https://github.com/Akitha-Chanupama/OmniConvert/issues)
 
+<br /><br />
+
+<p align="center">
+  <img src="frontend/public/image.png" alt="OmniConvert Dashboard Studio" width="100%" />
+</p>
+
 </div>
 
 ---
