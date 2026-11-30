@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Loader2,
   TrendingDown,
+  Layers,
+  FileText,
 } from 'lucide-react';
 import { formatBytes } from '../utils/formatters';
 import type { ConversionOptions } from '../types';
@@ -19,6 +21,9 @@ interface ConversionSettingsProps {
   onConvert: () => void;
   canMergeIntoPdf?: boolean;
   isMultiPdf?: boolean;
+  isMultiImage?: boolean;
+  isInputImage?: boolean;
+  isInputPdf?: boolean;
   mergePdf?: boolean;
   onToggleMergePdf?: (merge: boolean) => void;
   disabled?: boolean;
@@ -35,7 +40,10 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
   isConverting,
   onConvert,
   canMergeIntoPdf = false,
-  isMultiPdf = false,
+  isMultiPdf: _isMultiPdf = false,
+  isMultiImage = false,
+  isInputImage = false,
+  isInputPdf = false,
   mergePdf = false,
   onToggleMergePdf,
   disabled = false,
@@ -57,10 +65,11 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
   const isLossyImage = ['JPG', 'JPEG', 'WEBP'].includes(targetUpper);
   const isImageTarget = ['JPG', 'JPEG', 'PNG', 'WEBP', 'BMP', 'TIFF', 'ICO'].includes(targetUpper);
   const isPdfTarget = targetUpper === 'PDF';
+  const showImageCompression = isLossyImage || (isPdfTarget && isInputImage);
 
   // Real-time estimated output file size based on format & compression settings
   const estimatedOutput = React.useMemo(() => {
-    if (!totalRawSizeBytes || totalRawSizeBytes === 0 || !isImageTarget) return null;
+    if (!totalRawSizeBytes || totalRawSizeBytes === 0 || (!isImageTarget && !(isPdfTarget && isInputImage))) return null;
     const quality = options.quality ?? 80;
     let ratio = 0.8;
     if (targetUpper === 'WEBP') {
@@ -69,11 +78,13 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
       ratio = 0.12 + (quality / 100) * 0.60;
     } else if (targetUpper === 'PNG') {
       ratio = 0.75;
+    } else if (isPdfTarget && isInputImage) {
+      ratio = 0.15 + (quality / 100) * 0.65;
     }
     const estimated = Math.max(512, Math.round(totalRawSizeBytes * ratio));
     const savingsPct = Math.max(0, Math.round((1 - estimated / totalRawSizeBytes) * 100));
     return { estimated, savingsPct };
-  }, [totalRawSizeBytes, isImageTarget, targetUpper, options.quality]);
+  }, [totalRawSizeBytes, isImageTarget, targetUpper, isPdfTarget, isInputImage, options.quality]);
 
   const updateOption = <K extends keyof ConversionOptions>(key: K, value: ConversionOptions[K]) => {
     onChangeOptions({
@@ -163,44 +174,132 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
         )}
       </div>
 
-      {/* Multi-PDF Merge or Multi-Image to Single PDF */}
-      {canMergeIntoPdf && onToggleMergePdf && !options.split_pdf && (
-        <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
-          <input
-            type="checkbox"
-            id="merge_pdf_box"
-            checked={mergePdf}
-            onChange={(e) => onToggleMergePdf(e.target.checked)}
-            disabled={disabled}
-            className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"
-          />
-          <label htmlFor="merge_pdf_box" className="text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer select-none">
-            {isMultiPdf
-              ? 'Merge all uploaded PDFs into a single document in order'
-              : 'Combine all uploaded images into a single multi-page PDF document in order'}
-          </label>
-        </div>
-      )}
+      {/* Target = PDF Configurations */}
+      {isPdfTarget && (
+        <>
+          {/* Case 1: Converting Images to PDF */}
+          {isInputImage && (
+            <div className="space-y-3">
+              {filesCount === 0 && (
+                <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 space-y-1.5">
+                  <div className="flex items-center space-x-2 text-blue-700 dark:text-blue-300 font-bold text-xs">
+                    <Layers className="w-4 h-4 text-blue-500 shrink-0" />
+                    <span>Multiple Images to Single PDF</span>
+                  </div>
+                  <p className="text-[11px] text-blue-600/80 dark:text-blue-400/80 leading-relaxed">
+                    Upload 2 or more JPG, PNG, or WebP images to compile them into a single multi-page PDF document.
+                  </p>
+                </div>
+              )}
 
-      {/* Split PDF into individual single-page files */}
-      {isPdfTarget && !canMergeIntoPdf && (
-        <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
-          <input
-            type="checkbox"
-            id="split_pdf_box"
-            checked={options.split_pdf ?? false}
-            onChange={(e) => updateOption('split_pdf', e.target.checked)}
-            disabled={disabled}
-            className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"
-          />
-          <label htmlFor="split_pdf_box" className="text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer select-none">
-            Split PDF into individual single-page files (ZIP)
-          </label>
-        </div>
+              {filesCount === 1 && (
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                  <div className="flex items-center space-x-2 text-slate-700 dark:text-slate-300 font-bold text-xs">
+                    <FileText className="w-4 h-4 text-blue-500 shrink-0" />
+                    <span>Single Image to PDF</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Converting 1 image to a PDF page. Add more images to compile them into a single document.
+                  </p>
+                </div>
+              )}
+
+              {filesCount > 1 && onToggleMergePdf && (
+                <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="merge_pdf_box"
+                      className="flex items-center space-x-2 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer select-none"
+                    >
+                      <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>Combine into single PDF</span>
+                    </label>
+                    <input
+                      type="checkbox"
+                      id="merge_pdf_box"
+                      checked={mergePdf}
+                      onChange={(e) => onToggleMergePdf(e.target.checked)}
+                      disabled={disabled}
+                      className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {mergePdf
+                      ? `All ${filesCount} images will be combined into 1 multi-page PDF in queue order.`
+                      : `Convert each image into a separate PDF file (downloaded as a ZIP).`}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Case 2: Converting PDF to PDF (Merge or Split) */}
+          {isInputPdf && (
+            <>
+              {canMergeIntoPdf && onToggleMergePdf && !options.split_pdf && (
+                <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+                  <input
+                    type="checkbox"
+                    id="merge_pdf_box"
+                    checked={mergePdf}
+                    onChange={(e) => onToggleMergePdf(e.target.checked)}
+                    disabled={disabled}
+                    className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"
+                  />
+                  <label
+                    htmlFor="merge_pdf_box"
+                    className="text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer select-none"
+                  >
+                    Merge all uploaded PDFs into a single document in order
+                  </label>
+                </div>
+              )}
+
+              {!canMergeIntoPdf && (
+                <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+                  <input
+                    type="checkbox"
+                    id="split_pdf_box"
+                    checked={options.split_pdf ?? false}
+                    onChange={(e) => updateOption('split_pdf', e.target.checked)}
+                    disabled={disabled}
+                    className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"
+                  />
+                  <label
+                    htmlFor="split_pdf_box"
+                    className="text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer select-none"
+                  >
+                    Split PDF into individual single-page files (ZIP)
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Case 3: Other source (documents, text) going to PDF */}
+          {!isInputImage && !isInputPdf && canMergeIntoPdf && onToggleMergePdf && (
+            <div className="flex items-center space-x-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+              <input
+                type="checkbox"
+                id="merge_pdf_box"
+                checked={mergePdf}
+                onChange={(e) => onToggleMergePdf(e.target.checked)}
+                disabled={disabled}
+                className="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"
+              />
+              <label
+                htmlFor="merge_pdf_box"
+                className="text-slate-800 dark:text-slate-200 font-semibold text-xs cursor-pointer select-none"
+              >
+                Merge into a single PDF document in order
+              </label>
+            </div>
+          )}
+        </>
       )}
 
       {/* Image Compression Quality Slider */}
-      {isLossyImage && (
+      {showImageCompression && (
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between">
             <div>
@@ -300,7 +399,7 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
       {/* PDF Specific Options: Rotation / Page Range */}
       {isPdfTarget && (
         <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-slate-800">
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className={`grid ${isInputPdf ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-xs`}>
             <div className="space-y-1">
               <label htmlFor="rotate_select" className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
                 Rotate Document
@@ -319,20 +418,22 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="page_range_input" className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
-                Page Range
-              </label>
-              <input
-                id="page_range_input"
-                type="text"
-                placeholder="e.g. 1-3, 5"
-                value={options.page_range || ''}
-                onChange={(e) => updateOption('page_range', e.target.value)}
-                disabled={disabled}
-                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 text-xs"
-              />
-            </div>
+            {isInputPdf && (
+              <div className="space-y-1">
+                <label htmlFor="page_range_input" className="font-bold text-slate-700 dark:text-slate-300 block text-[11px]">
+                  Page Range
+                </label>
+                <input
+                  id="page_range_input"
+                  type="text"
+                  placeholder="e.g. 1-3, 5"
+                  value={options.page_range || ''}
+                  onChange={(e) => updateOption('page_range', e.target.value)}
+                  disabled={disabled}
+                  className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 text-xs"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -353,7 +454,9 @@ export const ConversionSettings: React.FC<ConversionSettingsProps> = ({
           ) : (
             <>
               <span>
-                Convert {filesCount > 0 ? `${filesCount} File${filesCount > 1 ? 's' : ''}` : ''} Now
+                {mergePdf && canMergeIntoPdf
+                  ? `Combine ${filesCount} ${isMultiImage ? 'Images' : 'Files'} into Single PDF`
+                  : `Convert ${filesCount > 0 ? `${filesCount} File${filesCount > 1 ? 's' : ''}` : ''} Now`}
               </span>
               <ArrowRight className="w-4.5 h-4.5" />
             </>

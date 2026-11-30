@@ -99,3 +99,41 @@ async def test_root_or_spa_serving():
         assert res.status_code == 200
         # Either serves compiled HTML SPA or JSON API welcome payload
         assert "text/html" in res.headers.get("content-type", "") or "application/json" in res.headers.get("content-type", "")
+
+@pytest.mark.asyncio
+async def test_convert_multiple_jpgs_to_single_pdf():
+    from PIL import Image
+    from pypdf import PdfReader
+
+    img1_io = io.BytesIO()
+    Image.new("RGB", (80, 80), (255, 0, 0)).save(img1_io, format="JPEG")
+    img1_io.seek(0)
+
+    img2_io = io.BytesIO()
+    Image.new("RGB", (100, 100), (0, 0, 255)).save(img2_io, format="JPEG")
+    img2_io.seek(0)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        f1 = ("photo1.jpg", img1_io, "image/jpeg")
+        f2 = ("photo2.jpg", img2_io, "image/jpeg")
+        res = await client.post(
+            "/api/v1/convert",
+            data={"target_format": "pdf", "merge_pdf": "true"},
+            files=[("files", f1), ("files", f2)],
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["is_zip"] is False
+        assert len(data["items"]) == 1
+        assert "photo1_combined.pdf" in data["items"][0]["converted_filename"]
+
+        # Download and verify PDF has 2 pages
+        cid = data["conversion_id"]
+        filename = data["items"][0]["converted_filename"]
+        dl = await client.get(f"/api/v1/convert/{cid}/download?filename={filename}")
+        assert dl.status_code == 200
+        reader = PdfReader(io.BytesIO(dl.content))
+        assert len(reader.pages) == 2
+

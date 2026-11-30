@@ -6,6 +6,8 @@ import {
   Eye,
   Download,
   UploadCloud,
+  Layers,
+  FileText,
 } from 'lucide-react';
 import { HeroBanner } from '../components/dashboard/HeroBanner';
 import { QuickActions } from '../components/dashboard/QuickActions';
@@ -28,7 +30,6 @@ import { getFileExtension, formatBytes } from '../utils/formatters';
 import { getSettings, subscribeSettings } from '../utils/settingsStore';
 import { playSuccessChime, playErrorChime } from '../utils/soundEffects';
 import { addStoredHistory } from '../utils/historyStore';
-import { FileText } from 'lucide-react';
 
 interface HomePageProps {
   onNavigateToTools?: () => void;
@@ -125,7 +126,10 @@ export const HomePage: React.FC<HomePageProps> = ({
     if (presetTarget) {
       setSelectedTarget(presetTarget.toUpperCase());
     }
-    if (presetAction === 'merge_pdf') {
+    if (
+      presetAction === 'merge_pdf' ||
+      (presetSource?.toUpperCase() === 'JPG' && presetTarget?.toUpperCase() === 'PDF')
+    ) {
       setSelectedTarget('PDF');
       setMergePdf(true);
       setOptions((prev) => ({ ...prev, split_pdf: false }));
@@ -277,13 +281,32 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   }, [availableTargets, selectedTarget]);
 
-  const isMultiPdf = files.length > 1 && files.every((f) => f.detectedExt.toLowerCase() === 'pdf');
-  const isMultiImage =
-    files.length > 1 &&
+  const isAllInputImages =
+    files.length > 0 &&
     files.every((f) =>
-      ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tiff'].includes(f.detectedExt.toLowerCase())
+      ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'tiff', 'tif', 'gif', 'ico', 'heic', 'heif'].includes(
+        f.detectedExt.toLowerCase()
+      )
     );
+  const isInputImage =
+    files.length > 0
+      ? isAllInputImages
+      : ['JPG', 'JPEG', 'PNG', 'WEBP', 'BMP'].includes((presetSource || '').toUpperCase());
+
+  const isAllInputPdfs = files.length > 0 && files.every((f) => f.detectedExt.toLowerCase() === 'pdf');
+  const isInputPdf =
+    files.length > 0 ? isAllInputPdfs : (presetSource || '').toUpperCase() === 'PDF';
+
+  const isMultiPdf = files.length > 1 && isAllInputPdfs;
+  const isMultiImage = files.length > 1 && isAllInputImages;
   const canMergeIntoPdf = (isMultiPdf || isMultiImage) && selectedTarget.toUpperCase() === 'PDF';
+
+  // Automatically default mergePdf to true when multiple images or multiple PDFs are queued with target PDF
+  useEffect(() => {
+    if (canMergeIntoPdf && selectedTarget.toUpperCase() === 'PDF') {
+      setMergePdf(true);
+    }
+  }, [canMergeIntoPdf, selectedTarget]);
 
   // Trigger conversion (supports unified batch or per-file multi-format parallel conversion)
   const handleConvert = async () => {
@@ -398,9 +421,13 @@ export const HomePage: React.FC<HomePageProps> = ({
     handleClearAll();
   };
 
-  const handleSelectQuickAction = (_source: string, target: string) => {
+  const handleSelectQuickAction = (
+    _source: string,
+    target: string,
+    action?: 'convert' | 'merge_pdf' | 'split_pdf'
+  ) => {
     setSelectedTarget(target.toUpperCase());
-    if (target.toUpperCase() === 'PDF') {
+    if (target.toUpperCase() === 'PDF' || action === 'merge_pdf') {
       setMergePdf(true);
     }
   };
@@ -542,6 +569,21 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Selected Files Queue */}
             {files.length > 0 && (
               <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                {/* Active Merge into PDF Banner */}
+                {mergePdf && canMergeIntoPdf && selectedTarget.toUpperCase() === 'PDF' && (
+                  <div className="flex items-center justify-between p-3 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300 shadow-2xs">
+                    <div className="flex items-center space-x-2">
+                      <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span className="font-bold">
+                        Merging {files.length} {isMultiImage ? 'images' : 'documents'} into 1 single PDF
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-medium text-blue-600/80 dark:text-blue-400/80 hidden sm:inline">
+                      Use ↑ ↓ on each file card to adjust page order
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider">
                   <span>File Queue</span>
                   {files.length > 1 && (
@@ -557,6 +599,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                       key={item.id}
                       item={item}
                       index={idx}
+                      pageBadge={
+                        mergePdf && canMergeIntoPdf && selectedTarget.toUpperCase() === 'PDF'
+                          ? `Page ${idx + 1}`
+                          : undefined
+                      }
                       targetFormat={item.customTarget || selectedTarget}
                       availableTargets={
                         formatsData?.formats[item.detectedExt.toLowerCase()] || availableTargets
@@ -605,6 +652,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               isConverting={isConverting}
               canMergeIntoPdf={canMergeIntoPdf}
               isMultiPdf={isMultiPdf}
+              isMultiImage={isMultiImage}
+              isInputImage={isInputImage}
+              isInputPdf={isInputPdf}
               mergePdf={mergePdf}
               onToggleMergePdf={setMergePdf}
               filesCount={files.length}

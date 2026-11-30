@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 
 interface QuickActionsProps {
-  onSelectAction: (source: string, target: string) => void;
+  onSelectAction: (source: string, target: string, action?: 'convert' | 'merge_pdf' | 'split_pdf') => void;
   onNavigateToTools?: () => void;
   onOpenPdfStudio?: () => void;
 }
@@ -60,6 +60,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
       desc: 'Compile images to PDF',
       source: 'JPG',
       target: 'PDF',
+      action: 'merge_pdf' as const,
       icon: ImageIcon,
       iconColor: 'text-rose-600 dark:text-rose-400',
       bgColor: 'bg-gradient-to-br from-rose-500/15 via-pink-500/10 to-transparent border border-rose-500/25 shadow-xs shadow-rose-500/10',
@@ -128,7 +129,7 @@ export const QuickActions: React.FC<QuickActionsProps> = ({
                 if (act.isStudio && onOpenPdfStudio) {
                   onOpenPdfStudio();
                 } else {
-                  onSelectAction(act.source, act.target);
+                  onSelectAction(act.source, act.target, act.action);
                 }
               }}
               className="group relative flex items-center justify-between p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 hover:bg-white dark:hover:bg-slate-800/90 hover:border-blue-300 dark:hover:border-blue-700/60 ring-1 ring-black/[0.02] dark:ring-white/[0.04] hover:shadow-md transition-all cursor-pointer text-left overflow-hidden active:scale-[0.99]"
