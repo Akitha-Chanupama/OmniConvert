@@ -26,6 +26,7 @@ interface FileCardProps {
   canMoveDown?: boolean;
   onPreview?: (item: UploadedFileItem) => void;
   onOpenPdfStudio?: (file: File) => void;
+  pageBadge?: string;
   disabled?: boolean;
 }
 
@@ -119,6 +120,7 @@ export const FileCard: React.FC<FileCardProps> = ({
   canMoveDown = false,
   onPreview,
   onOpenPdfStudio,
+  pageBadge,
   disabled = false,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -152,6 +154,11 @@ export const FileCard: React.FC<FileCardProps> = ({
           } ${onPreview ? 'cursor-pointer hover:scale-105' : ''}`}
           title={onPreview ? 'Click to preview' : undefined}
         >
+          {pageBadge && (
+            <div className="absolute top-1 left-1 z-10 px-1 py-0.2 rounded bg-black/75 backdrop-blur-xs text-white text-[9px] font-bold tracking-tight shadow-xs">
+              {pageBadge}
+            </div>
+          )}
           {item.previewUrl ? (
             <>
               <img
@@ -177,6 +184,11 @@ export const FileCard: React.FC<FileCardProps> = ({
             >
               {truncateFilename(item.name, 50)}
             </p>
+            {pageBadge && (
+              <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-300 font-bold text-[10px] tracking-wide uppercase">
+                {pageBadge}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1 text-[11px]">
