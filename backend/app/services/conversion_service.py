@@ -79,10 +79,17 @@ class ConversionService:
                 )
 
             # Special case 2: Multi-Image to Single PDF
-            is_all_images = all(p.suffix.lower().lstrip(".") in {"jpg", "jpeg", "png", "webp", "bmp", "tiff", "heic", "heif"} for p in saved_input_paths)
+            is_all_images = all(
+                p.suffix.lower().lstrip(".") in ImageConverter.SUPPORTED_INPUTS
+                for p in saved_input_paths
+            )
             if merge_pdf and len(files) > 1 and target_ext == "pdf" and is_all_images:
-                compiled_output_path = output_dir / "compiled_images.pdf"
-                ImageConverter.convert_multiple_to_pdf(saved_input_paths, compiled_output_path)
+                first_stem = Path(original_filenames[0]).stem
+                compiled_filename = f"{first_stem}_combined.pdf"
+                compiled_output_path = output_dir / compiled_filename
+                ImageConverter.convert_multiple_to_pdf(
+                    saved_input_paths, compiled_output_path, options=options
+                )
 
                 file_info = ConvertedFileInfo(
                     conversion_id=cid,

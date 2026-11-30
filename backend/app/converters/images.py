@@ -131,14 +131,31 @@ class ImageConverter(BaseConverter):
         return output_path
 
     @staticmethod
-    def convert_multiple_to_pdf(image_paths: List[Path], output_path: Path) -> Path:
+    def convert_multiple_to_pdf(
+        image_paths: List[Path],
+        output_path: Path,
+        options: Optional[ConversionOptions] = None,
+    ) -> Path:
         """Combines multiple image files in order into a single multi-page PDF document."""
+        from PIL import ImageOps
+
         images: List[Image.Image] = []
         try:
             for p in image_paths:
                 with Image.open(p) as img:
+                    # Auto-orient based on EXIF metadata (mobile cameras)
+                    try:
+                        img = ImageOps.exif_transpose(img)
+                    except Exception:
+                        pass
+
                     if getattr(img, "is_animated", False):
                         img.seek(0)
+
+                    # Optional rotation
+                    if options and options.rotate_degrees:
+                        img = img.rotate(-options.rotate_degrees, expand=True)
+
                     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
                         rgba_img = img.convert("RGBA")
                         bg = Image.new("RGBA", rgba_img.size, (255, 255, 255, 255))
@@ -155,12 +172,18 @@ class ImageConverter(BaseConverter):
 
             output_path.parent.mkdir(parents=True, exist_ok=True)
             first_img = images[0]
+            save_kwargs: dict = {
+                "resolution": 100.0,
+                "save_all": True,
+                "append_images": images[1:],
+            }
+            if options and options.quality:
+                save_kwargs["quality"] = options.quality
+
             first_img.save(
                 output_path,
                 "PDF",
-                resolution=100.0,
-                save_all=True,
-                append_images=images[1:],
+                **save_kwargs,
             )
         finally:
             for img in images:
